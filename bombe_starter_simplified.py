@@ -21,7 +21,7 @@ from __future__ import annotations
 from collections import Counter
 from itertools import permutations, product
 
-from enigma_starter_simplified import (
+from enigma import (
     ALPHABET, ROTOR_SPECS, REFLECTOR_B,
     Rotor, Reflector, make_machine,
 )
@@ -49,6 +49,18 @@ def crib_alignments(ciphertext: str, crib: str) -> list[int]:
     # TODO 1: Slide the crib over the ciphertext. Discard every offset
     # with any plaintext/ciphertext letter collision (Enigma never
     # enciphers a letter to itself). Return sorted zero-based offsets.
+
+    possible = []
+    for i in range(len(ciphertext) - len(crib) + 1):
+            valid = True
+            for j in range(len(crib)):
+                if ciphertext[j + i] == crib[j]:
+                    valid = False
+                    break
+            if valid:
+                possible.append(i)
+    return possible
+
     raise NotImplementedError('TODO 1: crib_alignments')
 
 
@@ -89,11 +101,18 @@ class CribMenu:
     def degrees(self) -> dict[str, int]:
         """Count incident edges; a repeated letter may make a useful test letter."""
         # TODO 2: Return the incident edge count for each letter.
+        a = {}
+        for _, p, c in self._edges:
+            a[p] = a.get(p, 0) + 1
+            a[c] = a.get(c, 0) + 1
+        return a
         raise NotImplementedError('TODO 2: CribMenu.degrees')
 
     def suggested_test_letter(self) -> str:
         """Choose a frequently occurring letter in the menu (ties alphabetical)."""
         # TODO 2: Prefer the highest-degree letter; alphabetically on ties.
+        d = self.degrees()
+        return min(d, key=lambda x: (-d[x], x))
         raise NotImplementedError('TODO 2: suggested_test_letter')
 
 
@@ -110,6 +129,41 @@ def _core_tables(order: tuple[str, str, str], positions: str, last_index: int) -
     #   * for every contact x=0..25, calculate rotor-only transformation
     #     R_i(x) using forward rotor trip, reflector, backward rotor trip
     # Return a list of length last_index+1, each a tuple of 26 indices.
+    rotors = []
+    for k in range(3):
+        name = order[k]
+        wiring, notch = ROTOR_SPECS[name]
+        rotors.append(Rotor(name, wiring, notch, positions[k]))
+    left = rotors[0]
+    middle = rotors[1]
+    right = rotors[2]
+    reflector = Reflector(REFLECTOR_B)
+
+    tables = []
+    for i in range(last_index + 1):
+        right_at_notch = right.at_notch
+        middle_at_notch = middle.at_notch
+
+        if middle_at_notch:
+            left.advance()
+        if right_at_notch or middle_at_notch:
+            middle.advance()
+        right.advance()
+
+        table = []
+        for x in range(26):
+            signal = x
+            signal = right.forward(signal)
+            signal = middle.forward(signal)
+            signal = left.forward(signal)
+            signal = reflector.reflect(signal)
+            signal = left.backward(signal)
+            signal = middle.backward(signal)
+            signal = right.backward(signal)
+            table.append(signal)
+        tables.append(tuple(table))
+    return tables
+
     raise NotImplementedError('TODO 4: _core_tables')
 
 
