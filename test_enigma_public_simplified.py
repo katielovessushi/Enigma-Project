@@ -16,7 +16,7 @@ should also write their own tests for error handling and unusual inputs.
 
 import unittest
 
-from enigma_starter_simplified import (
+from enigma import (
     ALPHABET,
     REFLECTOR_B,
     Plugboard,
@@ -101,6 +101,40 @@ class TestEnigmaPublic(unittest.TestCase):
         recovered = make_machine(**options).process_text(ciphertext)
         self.assertEqual(recovered, "HELLOWORLD")
 
+    def test_10_plugboard_rejects_overlapping_pairs(self):
+        error_happened = False
+        try:
+            Plugboard(("AB", "BC"))  # B is used twice, so this should fail
+        except ValueError:
+            error_happened = True
+        self.assertTrue(error_happened)
+
+    def test_11_rotor_rejects_bad_position(self):
+        rotor = Rotor("I", ROTOR_I, notch="Q", position="A")
+        error_happened = False
+        try:
+            rotor.position = "1"  # "1" is not a letter, so this should fail
+        except ValueError:
+            error_happened = True
+        self.assertTrue(error_happened)
+
+    def test_12_rotor_advance_wraps_from_z_to_a(self):
+        rotor = Rotor("I", ROTOR_I, notch="Q", position="Z")
+        rotor.advance()
+        self.assertEqual(rotor.position, "A")
+
+    def test_13_non_letters_are_ignored(self):
+        machine = make_machine()
+        self.assertEqual(machine.process_text("123 !?"), "")
+        self.assertEqual(machine.positions, "AAA")  # rotors did not move
+
+    def test_14_second_reference_vector(self):
+        self.assertEqual(make_machine().process_text("HELLOWORLD"), "ILBDAAMTAZ")
+
+    def test_15_round_trip_with_plugboard(self):
+        settings = dict(positions="MCK", pairs=("AB", "CD", "EF"))
+        ciphertext = make_machine(**settings).process_text("ATTACK")
+        self.assertEqual(make_machine(**settings).process_text(ciphertext), "ATTACK")
 
 if __name__ == "__main__":
     unittest.main()
