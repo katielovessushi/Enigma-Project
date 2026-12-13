@@ -13,7 +13,7 @@ from bombe_starter_simplified import (
     normalize, crib_alignments, CribMenu, BombeSimulator,
     CandidateChecker, _core_tables,
 )
-from enigma_starter_simplified import make_machine
+from enigma import make_machine
 
 # Independent public-test fixture. These are NOT the two graded intercepts.
 PUBLIC_PLAINTEXT = 'CRYPTOGRAPHYANDCODING'
@@ -79,6 +79,28 @@ class TestBombePublic(unittest.TestCase):
         self.assertEqual(ok['plaintext'], PUBLIC_PLAINTEXT)
         wrong = checker.check(ORDER, 'AAA', ())
         self.assertFalse(wrong['matches_crib'])
+
+    def test_09_alignment_edge_cases(self):
+        self.assertEqual(crib_alignments('AB', 'ABC'), [])
+        self.assertEqual(crib_alignments('AAA', 'A'), [])
+
+    def test_10_intercept_a_search_and_check(self):
+        ciphertext = 'CLLRHUOGSYSDBJNMEBPBEVSGHYBSB'
+        crib = 'WETTERVORHERSAGE'
+        attack = BombeSimulator(ciphertext, crib)
+        matches = attack.search_no_plugboard(orders=[ORDER], offsets=[0])
+        self.assertEqual(matches, [(ORDER, 'MCK', 0)])
+        checker = CandidateChecker(ciphertext, crib, 0)
+        result = checker.check(ORDER, 'MCK')
+        self.assertTrue(result['matches_crib'])
+        self.assertEqual(result['plaintext'], 'WETTERVORHERSAGEFOLGTAMMORGEN')
+
+    def test_11_invalid_offset_and_test_letter(self):
+        with self.assertRaises(ValueError):
+            CribMenu('QAXD', 'AB', 1)
+        menu = CribMenu('PBFOFEPATRCLANWUMDYLLECSCMBTU', 'WETTERVORHERSAGE', 0)
+        self.assertEqual(menu.suggested_test_letter(), 'E')
+        self.assertEqual(menu.degrees()['E'], 5)
 
 
 if __name__=='__main__':
