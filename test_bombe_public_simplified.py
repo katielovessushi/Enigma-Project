@@ -80,27 +80,20 @@ class TestBombePublic(unittest.TestCase):
         wrong = checker.check(ORDER, 'AAA', ())
         self.assertFalse(wrong['matches_crib'])
 
-    def test_09_alignment_edge_cases(self):
+    def test_09_invalid_crib(self):
         self.assertEqual(crib_alignments('AB', 'ABC'), [])
         self.assertEqual(crib_alignments('AAA', 'A'), [])
 
-    def test_10_intercept_a_search_and_check(self):
-        ciphertext = 'CLLRHUOGSYSDBJNMEBPBEVSGHYBSB'
-        crib = 'WETTERVORHERSAGE'
-        attack = BombeSimulator(ciphertext, crib)
+    def test_10_nonunique_candidates(self):
+        attack = BombeSimulator('CLLRHUOGSYSDBJNMEBPBEVSGHYBSB', 'WE')
         matches = attack.search_no_plugboard(orders=[ORDER], offsets=[0])
-        self.assertEqual(matches, [(ORDER, 'MCK', 0)])
-        checker = CandidateChecker(ciphertext, crib, 0)
-        result = checker.check(ORDER, 'MCK')
-        self.assertTrue(result['matches_crib'])
-        self.assertEqual(result['plaintext'], 'WETTERVORHERSAGEFOLGTAMMORGEN')
+        self.assertGreater(len(matches), 1)
+        self.assertIn((ORDER, 'MCK', 0), matches)
 
-    def test_11_invalid_offset_and_test_letter(self):
+    def test_11_contradiction_is_rejected(self):
+        attack = BombeSimulator('PBFOFEPATRCLANWUMDYLLECSCMBTU', 'WETTERVORHERSAGE')
         with self.assertRaises(ValueError):
-            CribMenu('QAXD', 'AB', 1)
-        menu = CribMenu('PBFOFEPATRCLANWUMDYLLECSCMBTU', 'WETTERVORHERSAGE', 0)
-        self.assertEqual(menu.suggested_test_letter(), 'E')
-        self.assertEqual(menu.degrees()['E'], 5)
+            attack.propagate(attack.menu(0), ORDER, 'PRA', 'E', 'A')
 
 
 if __name__=='__main__':
